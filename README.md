@@ -1,6 +1,6 @@
 # Unicorn Time to Scale
 
-What predicts how fast a company reaches a one billion dollar valuation, and does the apparent acceleration over time survive scrutiny? This project analyzes 1,073 companies to answer that question, with a specific focus on testing whether the "unicorns are getting faster" trend is real or an artifact of how the data was collected.
+What predicts how fast a company reaches a one billion dollar valuation, and does the apparent acceleration over time survive scrutiny? This project analyses 1,073 companies to answer that question, with a specific focus on testing whether the "unicorns are getting faster" trend is real or an artifact of how the data was collected.
 
 The full analysis, with all reasoning and code, is in [`notebook.ipynb`](notebook.ipynb).
 
@@ -31,20 +31,20 @@ Final row count after cleaning: 1,070, down from 1,073.
 | `founding_cohort` | `Year Founded` banded into pre-2000, 2000-2004, 2005-2009, 2010-2014, 2015+ | Built with `pd.cut`, bin edges chosen so the 1990 cleaning cutoff falls inside the first band |
 | `investor_count` | Count of comma-separated names in `Select Investors` | 1 missing value (LinkSure Network) left as missing rather than treated as zero, a company cannot become a unicorn with no backers, so the null reflects an unrecorded value, not an absence |
 | `has_top_tier_investor` | Binary flag for whether Sequoia, Andreessen Horowitz, Tiger Global, Accel, SoftBank, Founders Fund, or Insight Partners appears in `Select Investors` | Case-insensitive substring match, list defined explicitly in the notebook. Same missing-value handling as `investor_count` |
-| `Industry` (cleaned) | Standardized casing before use | Found and fixed a duplicate category: `Artificial intelligence` and `Artificial Intelligence` were being treated as separate industries due to inconsistent capitalization |
+| `Industry` (cleaned) | Standardised casing before use | Found and fixed a duplicate category: `Artificial intelligence` and `Artificial Intelligence` were being treated as separate industries due to inconsistent capitalisation |
 | `industry_grouped` | Industries representing less than 3% of the dataset folded into `Other` | Reduces 15 raw categories to 11, avoids one-hot encoded columns and tree splits built on a handful of rows. Folded: Auto & transportation, Edtech, Consumer & retail, Travel |
 | `continent_grouped` | Same 3% rule applied to `Continent` | Reduces 6 categories to 4. Folded: South America, Oceania, Africa |
 | `valuation_numeric` | Parsed from `Valuation`, see Data Cleaning | Descriptive use, not a model input, see the leakage note below |
 
-`Country/Region` is kept in its raw, ungrouped form and is not used for modeling. Geography for modeling is represented by `continent_grouped`; the raw country column is reserved for the descriptive MENA section.
+`Country/Region` is kept in its raw, ungrouped form and is not used for modelling. Geography for modelling is represented by `continent_grouped`; the raw country column is reserved for the descriptive MENA section.
 
-`Funding` (parsed as `funding_numeric`) is excluded from modeling entirely. It is downstream of the outcome and would leak information about the target. It may appear in a descriptive context only.
+`Funding` (parsed as `funding_numeric`) is excluded from modelling entirely. It is downstream of the outcome and would leak information about the target. It may appear in a descriptive context only.
 
 ## Exploratory Data Analysis
 
-`years_to_unicorn` is right-skewed: most companies cluster in the first several years, with a thinning tail out toward the slowest cases. This is typical of any "time to reach a milestone" variable, there is a hard floor at zero but no equivalent ceiling.
+`years_to_unicorn` is right-skewed: most companies cluster in the first several years, with a thinning tail out towards the slowest cases. This is typical of any "time to reach a milestone" variable, there is a hard floor at zero but no equivalent ceiling.
 
-`Valuation` is far more extreme. Since unicorn status is a threshold by definition, almost every company sits close to the $1B floor, with a rapidly thinning tail out to the largest companies (Bytedance at $180B). A plain histogram is unreadable at this range, a log scale is needed to see any structure in the crowded low end. `Valuation` is never used as a model feature, see the leakage note under Modeling.
+`Valuation` is far more extreme. Since unicorn status is a threshold by definition, almost every company sits close to the $1B floor, with a rapidly thinning tail out to the largest companies (Bytedance at $180B). A plain histogram is unreadable at this range, a log scale is needed to see any structure in the crowded low end. `Valuation` is never used as a model feature, see the leakage note under Modelling.
 
 A boxplot of `years_to_unicorn` by industry shows some industries with a tighter spread than others. This is worth reading carefully: every company in this dataset already reached unicorn status, so a tighter spread does not mean an industry is more likely to succeed, only that the companies which did succeed in that industry did so on a more consistent timeline. The dataset contains no information about companies that tried and did not reach $1B.
 
@@ -74,7 +74,7 @@ The consequence: the average computed for recent cohorts only reflects their fas
 
 ### Correction
 
-There are two reasonable ways to correct for truncation bias: restrict the data to companies with a full, comparable observation window, or fit a model on the restricted data and compare its coefficients against the naive fit. Cohort restriction is used here rather than fitting and comparing two full models, it is simpler and easier to state plainly: "only companies that all had roughly the same amount of time to qualify are being compared." (The coefficient-comparison approach still gets used later, in Modeling, as a second, independent check on this same finding.)
+There are two reasonable ways to correct for truncation bias: restrict the data to companies with a full, comparable observation window, or fit a model on the restricted data and compare its coefficients against the naive fit. Cohort restriction is used here rather than fitting and comparing two full models, it is simpler and easier to state plainly: "only companies that all had roughly the same amount of time to qualify are being compared." (The coefficient-comparison approach still gets used later, in Modelling, as a second, independent check on this same finding.)
 
 **Rule:** keep only companies founded on or before 2012. Since the dataset's collection cutoff is April 2022, this gives every remaining company roughly 10 years to have reached $1B.
 
@@ -100,7 +100,7 @@ Second, and more importantly, the naive chart's most dramatic data point, `2015+
 
 ![Time to unicorn by founding cohort, naive versus truncation-corrected](reports/figures/naive_vs_corrected_cohort_chart.png)
 
-## Modeling
+## Modelling
 
 Regression on `years_to_unicorn`, using `founding_cohort`, `industry_grouped`, `continent_grouped`, `investor_count`, and `has_top_tier_investor` as features. `valuation_numeric` and `funding_numeric` are excluded entirely, both are measured at or after the same moment as the outcome itself, so using them would be target leakage.
 
@@ -118,7 +118,7 @@ Three tiers, each run twice, once on the naive full dataset and once on the rest
 
 Both real models comfortably beat the baseline on both datasets, and neither model type is a clear winner over the other. An R² around 0.7 means the models explain a meaningful share of the variation in `years_to_unicorn`, but leave real, honest uncertainty unexplained, which is expected: time to unicorn status depends on many factors this dataset does not capture, and a model that explained nearly all of it would be a sign of leakage, not skill.
 
-**A second, independent confirmation of the truncation finding.** The naive linear model's `founding_cohort` coefficients still show almost the full naive trend even after controlling for industry, continent, and investor features (pre-2000 as the baseline, `2015+` at roughly 18 fewer years). This matters: controlling for more variables in a regression does not fix truncation bias, that is not a modeling mistake, it is structural. Confounding variables can be controlled for because they vary within the data already collected; truncation is about entire rows that do not exist yet, which no predictor column can account for.
+**A second, independent confirmation of the truncation finding.** The naive linear model's `founding_cohort` coefficients still show almost the full naive trend even after controlling for industry, continent, and investor features (pre-2000 as the baseline, `2015+` at roughly 18 fewer years). This matters: controlling for more variables in a regression does not fix truncation bias, that is not a modelling mistake, it is structural. Confounding variables can be controlled for because they vary within the data already collected; truncation is about entire rows that do not exist yet, which no predictor column can account for.
 
 Once the model is refit on the restricted dataset, every real `founding_cohort` coefficient shrinks (2000-2004: -5.26 to -4.23; 2005-2009: -10.34 to -9.11; 2010-2014: -14.71 to -12.70), and the Random Forest's feature importances tell the same story a third way: `founding_cohort` accounts for roughly 85% of the naive model's importance, and `founding_cohort_2015+` drops to exactly zero importance once restricted, since that category has no companies left to learn from. Three independent techniques, group means, linear coefficients, and tree-based feature importance, all identify the same dominant signal in the naive data and all show it weakening under a fair comparison.
 
@@ -128,7 +128,7 @@ Once the model is refit on the restricted dataset, every real `founding_cohort` 
 
 Among the smallest-represented countries: `Turkey` and `United Arab Emirates` each have 3 companies, `South Africa` and `Nigeria` each have 1. `Israel` has 20, a genuine outlier given how small a population it's drawn from.
 
-**The three United Arab Emirates companies, named individually** rather than summarized, since an aggregate statistic at n=3 would imply a precision that doesn't exist: **Vista Global** (aviation, founded 2004, 13 years to reach $3B), **Emerging Markets Property Group** (real estate, founded 2015, 5 years to reach $1B), and **Kitopi** (food logistics, founded 2018, 3 years to reach $1B).
+**The three United Arab Emirates companies, named individually** rather than summarised, since an aggregate statistic at n=3 would imply a precision that doesn't exist: **Vista Global** (aviation, founded 2004, 13 years to reach $3B), **Emerging Markets Property Group** (real estate, founded 2015, 5 years to reach $1B), and **Kitopi** (food logistics, founded 2018, 3 years to reach $1B).
 
 **Israel, compared honestly against the two dominant markets:**
 
@@ -142,7 +142,7 @@ Israel's median matches the United States exactly, and is a year slower than Chi
 
 One honest data-quality note surfaced while checking this section: the raw file lists `Promasidor Holdings` (South Africa) with `Continent` recorded as `Asia`, a data entry error. This didn't require a separate fix, that row was already removed during cleaning as one of the three pre-1990 outliers, for an unrelated reason. It's mentioned here as an example of the same habit that ran through the whole cleaning process: verify a label against the data itself rather than trust it.
 
-**What this section deliberately does not do:** fit a regional model, report a combined average across these small-sample countries as though it means something, or make any predictive claim about a specific country or region. Twenty companies, or three, or one, is not enough to model or generalize from.
+**What this section deliberately does not do:** fit a regional model, report a combined average across these small-sample countries as though it means something, or make any predictive claim about a specific country or region. Twenty companies, or three, or one, is not enough to model or generalise from.
 
 ## Conclusion
 
@@ -150,4 +150,4 @@ The naive result said unicorns are getting dramatically faster: 21.4 years for c
 
 After restricting to cohorts with a full, comparable observation window, a real but more moderate acceleration remained: 21.4 years before 2000, down to 8.1 years for 2010-2014. The same pattern held up under two further, independent checks, linear regression coefficients and Random Forest feature importance, both of which showed `founding_cohort`'s effect shrinking once the truncated rows were removed.
 
-The models explain a meaningful share of the variation in time to unicorn status (R² around 0.7) without claiming more certainty than the data supports, and `Valuation` and `Funding` were kept out of every model entirely, since both are measured at or after the outcome itself. The regional data is concentrated enough that anything below the country level, Israel included, is reported descriptively rather than modeled, on the same principle that shaped every other decision in this analysis: state what the data can support, and no more.
+The models explain a meaningful share of the variation in time to unicorn status (R² around 0.7) without claiming more certainty than the data supports, and `Valuation` and `Funding` were kept out of every model entirely, since both are measured at or after the outcome itself. The regional data is concentrated enough that anything below the country level, Israel included, is reported descriptively rather than modelled, on the same principle that shaped every other decision in this analysis: state what the data can support, and no more.
